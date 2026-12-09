@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>Data Laporan Pribadi</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">PENCATATAN DATA</p>
+        <h1>Data Laporan Pribadi</h1>
+        <p class="subtitle">Catat, simpan, dan unduh laporan Anda.</p>
+      </div>
+      <span class="status"><i></i> Database online</span>
+    </header>
+
+    <div id="appContent">
+      <nav class="tabs" aria-label="Menu utama">
+        <button class="tab active" data-view="entryView">Input laporan</button>
+        <button class="tab" data-view="historyView">Riwayat laporan</button>
+      </nav>
+
+      <section id="entryView" class="panel view">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">FORM INPUT</p>
+            <h2>Tambah data laporan</h2>
+          </div>
+          <span class="hint">Tabel dapat diisi beberapa baris sekaligus</span>
+        </div>
+        <div class="table-wrap">
+          <table class="entry-table">
+            <thead><tr>
+              <th class="number-col">NO</th><th>NAMA</th><th>TANGGAL</th><th>ARTIKEL</th><th>PEKERJAAN</th><th>QTY</th><th></th>
+            </tr></thead>
+            <tbody id="entryRows"></tbody>
+          </table>
+        </div>
+        <div class="form-actions">
+          <button class="button secondary" id="addRowButton">＋ Tambah baris</button>
+          <div class="right-actions">
+            <span class="message" id="submitMessage" role="status"></span>
+            <button class="button primary" id="submitButton">Kirim laporan</button>
+          </div>
+        </div>
+        <p class="footnote">Pastikan data sudah benar sebelum dikirim. Data yang berhasil dikirim akan tersimpan di database.</p>
+      </section>
+
+      <section id="historyView" class="panel view" hidden>
+        <div class="section-heading history-heading">
+          <div>
+            <p class="eyebrow">ARSIP DATA</p>
+            <h2>Riwayat laporan</h2>
+            <p class="subtitle small" id="historyCount">Memuat data…</p>
+          </div>
+          <div class="history-actions">
+            <button class="button secondary" id="refreshButton">↻ Muat ulang</button>
+            <button class="button primary" id="exportButton">↓ Download Excel</button>
+          </div>
+        </div>
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="Cari nama, artikel, atau pekerjaan…">
+          <input id="dateFilter" type="date" aria-label="Filter tanggal">
+        </div>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead><tr>
+              <th>NO</th><th>NAMA</th><th>TANGGAL</th><th>ARTIKEL</th><th>PEKERJAAN</th><th>QTY</th><th>WAKTU KIRIM</th>
+            </tr></thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="emptyState" hidden>Belum ada laporan yang cocok.</p>
+        <p class="footnote">Excel akan berisi data sesuai filter yang sedang dipilih.</p>
+      </section>
+    </div>
+    <footer>Data Laporan Pribadi <span>•</span> Disimpan dengan Supabase</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
