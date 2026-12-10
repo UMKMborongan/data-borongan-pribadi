@@ -12,14 +12,14 @@ function setMessage(id, text, isError = false) {
 async function api(method, payload) {
   const response = await fetch(API, {
     method,
-    headers: {"Content-Type": "application/json"},
+    headers: { "Content-Type": "application/json" },
     body: method === "GET" ? undefined : JSON.stringify(payload)
   });
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.error || "Permintaan gagal. Periksa koneksi dan pengaturan server.");
+    throw new Error(data.error || "Permintaan gagal.");
   }
 
   return data;
@@ -36,7 +36,7 @@ function addRow(values = {}) {
     <td><input name="artikel" aria-label="Artikel" placeholder="Artikel" maxlength="180" required></td>
     <td><input name="pekerjaan" aria-label="Pekerjaan" placeholder="Pekerjaan" maxlength="180" required></td>
     <td><input name="qty" class="qty" aria-label="Qty" type="number" min="0" step="1" placeholder="0" required></td>
-    <td><button type="button" class="remove-row" title="Hapus baris" aria-label="Hapus baris">×</button></td>`;
+    <td><button type="button" class="remove-row" title="Hapus baris">×</button></td>`;
 
   tr.querySelector('[name="tanggal"]').value =
     values.tanggal || new Date().toISOString().slice(0, 10);
@@ -50,7 +50,6 @@ function addRow(values = {}) {
   tr.querySelector(".remove-row").addEventListener("click", () => {
     tr.remove();
     renumberRows();
-
     if (!$("entryRows").children.length) addRow();
   });
 
@@ -65,8 +64,8 @@ function renumberRows() {
 }
 
 function readEntryRows() {
-  return [...$("entryRows").querySelectorAll("tr")].map((tr) => {
-    const value = (name) =>
+  return [...$("entryRows").querySelectorAll("tr")].map(tr => {
+    const value = name =>
       tr.querySelector(`[name="${name}"]`).value.trim();
 
     return {
@@ -77,6 +76,19 @@ function readEntryRows() {
       qty: value("qty")
     };
   });
+}
+
+function validReport(r) {
+  return !!(
+    r.nama &&
+    r.tanggal &&
+    r.artikel &&
+    r.pekerjaan &&
+    r.qty !== "" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal) &&
+    Number.isInteger(Number(r.qty)) &&
+    Number(r.qty) >= 0
+  );
 }
 
 async function initializeApp() {
@@ -97,11 +109,20 @@ async function loadHistory() {
   }
 }
 
+function formatDateTime(value) {
+  if (!value) return "-";
+
+  return new Date(value).toLocaleString("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
 function renderHistory() {
   const query = $("searchInput").value.toLowerCase().trim();
   const date = $("dateFilter").value;
 
-  const filtered = allReports.filter((r) => {
+  const filtered = allReports.filter(r => {
     const matchesText = [r.nama, r.artikel, r.pekerjaan]
       .some(v => String(v || "").toLowerCase().includes(query));
 
@@ -116,6 +137,7 @@ function renderHistory() {
 
   filtered.forEach((r, i) => {
     const tr = document.createElement("tr");
+
     const values = [
       i + 1,
       r.nama,
@@ -132,58 +154,109 @@ function renderHistory() {
       tr.appendChild(td);
     });
 
+    // Kolom tombol Edit dan Hapus
+    const actionCell = document.createElement("td");
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Edit";
+    editButton.className = "button secondary";
+    editButton.addEventListener("click", () => editReport(r));
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Hapus";
+    deleteButton.className = "button danger";
+    deleteButton.addEventListener("click", () => deleteReport(r));
+
+    actionCell.append(editButton, deleteButton);
+    tr.appendChild(actionCell);
+
     tbody.appendChild(tr);
   });
 
   $("emptyState").hidden = filtered.length !== 0;
 }
 
-function formatDateTime(value) {
-  if (!value) return "-";
+// Edit laporan
+async function editReport(report) {
+  const updated = {};
 
-  return new Date(value).toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
+  const fields = [
+    ["tanggal", "Tanggal (YYYY-MM-DD)"],
+    ["nama", "Nama"],
+    ["artikel", "Artikel"],
+    ["pekerjaan", "Pekerjaan"],
+    ["qty", "QTY"]
+  ];
+
+  for (const [key, label] of fields) {
+    const value = prompt(
+      `Ubah ${label}:`,
+      String(report[key] ?? "")
+    );
+
+    if (value === null) return;
+
+    updated[key] = value.trim();
+  }
+
+  updated.qty = Number(updated.qty);
+
+  if (!validReport(updated)) {
+    alert("Data tidak valid. Periksa kembali semua kolom dan format tanggal.");
+    return;
+  }
+
+  try {
+    await api("PUT", {
+      id: report.id,
+      report: updated
+    });
+
+    alert("Laporan berhasil diperbarui.");
+    await loadHistory();
+
+  } catch (err) {
+    alert("Gagal mengedit laporan: " + err.message);
+  }
 }
 
-function currentFiltered() {
-  const query = $("searchInput").value.toLowerCase().trim();
-  const date = $("dateFilter").value;
-
-  return allReports.filter(r =>
-    [r.nama, r.artikel, r.pekerjaan]
-      .some(v => String(v || "").toLowerCase().includes(query)) &&
-    (!date || r.tanggal === date)
+// Hapus laporan
+async function deleteReport(report) {
+  const confirmed = confirm(
+    `Yakin ingin menghapus laporan milik ${report.nama} dengan artikel ${report.artikel}? Data yang dihapus tidak bisa dikembalikan.`
   );
+
+  if (!confirmed) return;
+
+  try {
+    await api("DELETE", { id: report.id });
+
+    alert("Laporan berhasil dihapus.");
+    await loadHistory();
+
+  } catch (err) {
+    alert("Gagal menghapus laporan: " + err.message);
+  }
 }
 
-// Tombol tambah baris manual tetap tersedia
-$("addRowButton").addEventListener("click", () => addRow());
-
-// Tekan ENTER untuk langsung membuat baris baru
-$("entryRows").addEventListener("keydown", (event) => {
+// Enter untuk menambah baris input
+$("entryRows").addEventListener("keydown", event => {
   if (event.key === "Enter" && event.target.matches("input")) {
     event.preventDefault();
-
     const newRow = addRow();
     newRow.querySelector('[name="nama"]').focus();
   }
 });
 
-// Kirim laporan
+$("addRowButton").addEventListener("click", () => addRow());
+
+// Kirim laporan baru
 $("submitButton").addEventListener("click", async () => {
   const rows = readEntryRows();
 
-  if (!rows.length || rows.some(r =>
-    !r.nama ||
-    !r.tanggal ||
-    !r.artikel ||
-    !r.pekerjaan ||
-    r.qty === "" ||
-    !Number.isInteger(Number(r.qty)) ||
-    Number(r.qty) < 0
-  )) {
+  if (!rows.length || rows.some(r => !validReport(r))) {
     setMessage(
       "submitMessage",
       "Lengkapi semua kolom. QTY harus bilangan bulat 0 atau lebih.",
@@ -239,7 +312,7 @@ $("refreshButton").addEventListener("click", loadHistory);
 $("searchInput").addEventListener("input", renderHistory);
 $("dateFilter").addEventListener("change", renderHistory);
 
-// Download Excel dengan header BOLD
+// Download Excel
 $("exportButton").addEventListener("click", async () => {
   const rows = currentFiltered();
 
@@ -249,7 +322,7 @@ $("exportButton").addEventListener("click", async () => {
   }
 
   if (!window.ExcelJS) {
-    alert("Library Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+    alert("Library Excel belum termuat. Muat ulang halaman.");
     return;
   }
 
@@ -257,7 +330,6 @@ $("exportButton").addEventListener("click", async () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Laporan");
 
-    // Urutan kolom Excel
     worksheet.columns = [
       { header: "TANGGAL", key: "tanggal", width: 16 },
       { header: "NAMA", key: "nama", width: 24 },
@@ -266,7 +338,6 @@ $("exportButton").addEventListener("click", async () => {
       { header: "QTY", key: "qty", width: 12 }
     ];
 
-    // Masukkan data tanpa nomor dan waktu kirim
     rows.forEach(r => {
       worksheet.addRow({
         tanggal: r.tanggal,
@@ -277,31 +348,19 @@ $("exportButton").addEventListener("click", async () => {
       });
     });
 
-    // Header dibuat BOLD
-    const header = worksheet.getRow(1);
-    header.font = { bold: true };
-    header.alignment = {
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).alignment = {
       vertical: "middle",
       horizontal: "center"
     };
 
-    // Baris header tetap terlihat saat scroll
     worksheet.views = [{ state: "frozen", ySplit: 1 }];
-
-    // Filter otomatis pada header
-    worksheet.autoFilter = {
-      from: "A1",
-      to: "E1"
-    };
+    worksheet.autoFilter = { from: "A1", to: "E1" };
 
     const buffer = await workbook.xlsx.writeBuffer();
-
-    const blob = new Blob(
-      [buffer],
-      {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      }
-    );
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -313,14 +372,24 @@ $("exportButton").addEventListener("click", async () => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-
     URL.revokeObjectURL(url);
 
   } catch (err) {
     console.error(err);
-    alert("Gagal membuat file Excel. Silakan coba lagi.");
+    alert("Gagal membuat file Excel.");
   }
 });
+
+function currentFiltered() {
+  const query = $("searchInput").value.toLowerCase().trim();
+  const date = $("dateFilter").value;
+
+  return allReports.filter(r =>
+    [r.nama, r.artikel, r.pekerjaan]
+      .some(v => String(v || "").toLowerCase().includes(query)) &&
+    (!date || r.tanggal === date)
+  );
+}
 
 initializeApp().catch(err => {
   $("historyCount").textContent = err.message;
