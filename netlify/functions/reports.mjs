@@ -16,10 +16,9 @@ export default async (request) => {
   }
   const endpoint = `${supabaseUrl.replace(/\/$/,"")}/rest/v1/reports`;
   const commonHeaders = {
-    "apikey": serviceKey,
-    "Authorization": `Bearer ${serviceKey}`,
-    "Content-Type":"application/json"
-  };
+  "apikey": serviceKey,
+  "Content-Type": "application/json"
+};
   try {
     if (request.method === "GET") {
       const url = `${endpoint}?select=id,nama,tanggal,artikel,pekerjaan,qty,created_at&order=created_at.desc&limit=5000`;
